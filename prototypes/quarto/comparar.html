@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8">
+  <title>Estudo do quarto · Referência e fase 2</title>
+  <style>
+    body{background:#161213;margin:0;color:#d2beac;display:grid;place-items:center;min-height:100svh;font:14px system-ui}
+    main{display:flex;width:100%;align-items:center}
+    figure{margin:0;width:50vw;overflow:hidden}
+    figcaption{padding:14px 2vw}
+    img, .view {width:100%;display:block;aspect-ratio:3/2;overflow:hidden}
+    iframe{border:none;transform-origin:top left;transform:scale(calc(50vw / 1536px));display:block}
+  </style>
+  <main>
+    <figure><figcaption>Referência</figcaption><img src="/atlas.png" alt="Imagem de referência do quarto"></figure>
+    <figure><figcaption>Fase 2 · Iluminação</figcaption><div class="view"><iframe width="1536" height="1024" src="/" title="Protótipo do quarto"></iframe></div></figure>
+  </main>
+  <script>
+    const preview=document.querySelector('iframe')
+    function size(){preview.style.transform='scale(' + innerWidth/3072 + ')'}
+    size()
+    addEventListener('resize',size)
+  </script>
+</html>
