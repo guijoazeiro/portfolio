@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildRoom, disposeRoom } from './model'
+import { deskNavigation } from './deskCamera.js'
 
-export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
+export function mountViewer(canvas, initialDay, onReady, onError, detail=null,onDeskChange=()=>{},onMonitorChange=()=>{}){
   const windowView=detail==='janela'
   const latchView=detail==='fecho'
   const wallView=detail==='paredes'
@@ -13,7 +14,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
   const keyboardView=detail==='teclado'
   const headphonesView=detail==='fone'
   const bottleView=detail==='garrafa'
-  let stopped=false, frame=0, scene,renderer,observer,controls
+  let stopped=false, frame=0, scene,renderer,observer,controls,navigation
   let room, from=Number(initialDay), daylight=from, to=from, changed=0
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   function setDay(value){
@@ -53,7 +54,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
         room.setDaylight(daylight)
         if(t<1)invalidate()
       }
-      renderer.render(scene,camera)
+      renderer.render(scene,navigation?.update(now)??camera)
     })
   }
   function fit(){
@@ -90,10 +91,12 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
     camera.left=-h*aspect
     camera.right=h*aspect
     camera.updateProjectionMatrix()
+    navigation?.placeLabel()
     invalidate()
   }
   const reset=()=>{
     if(!controls)return
+    if(navigation?.active())return navigation.reset()
     camera.zoom=1
     controls.target.copy(center)
     camera.position.copy(home).add(center)
@@ -102,12 +105,18 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
   }
   const zoom=amount=>{
     if(!controls)return
+    if(navigation?.active())return navigation.zoom(amount)
     camera.zoom=T.MathUtils.clamp(camera.zoom*amount,controls.minZoom,controls.maxZoom)
     camera.updateProjectionMatrix()
+    navigation?.placeLabel()
     invalidate()
   }
   const keys=(e)=>{
     if(!controls)return
+    if(navigation?.key(e)){
+      e.preventDefault()
+      return
+    }
     const offset=camera.position.clone().sub(controls.target)
     const angles=new T.Spherical().setFromVector3(offset)
     switch(e.key){
@@ -218,6 +227,9 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
     }
     controls.minZoom=.85
     controls.maxZoom=windowView?4.5:2.65
+    if(!detail)navigation=deskNavigation({
+      canvas,scene,desk:room.desk,camera,controls,invalidate,reducedMotion,onChange:onDeskChange,onMonitorChange
+    })
     controls.addEventListener('change',fit)
     canvas.addEventListener('keydown',keys)
     observer=new ResizeObserver(fit)
@@ -228,12 +240,13 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null){
   }
   // Starting on the next frame avoids building a second context in StrictMode.
   const boot=requestAnimationFrame(()=>start().catch(e=>{if(!stopped){console.error(e);onError()}}))
-  return {zoom,reset,setDay,dispose(){
+  return {zoom,reset,setDay,visitDesk:value=>navigation?.visit(value),visitMonitor:name=>navigation?.visitMonitor(name),dispose(){
     stopped=true
     cancelAnimationFrame(boot)
     cancelAnimationFrame(frame)
     observer?.disconnect()
     canvas.removeEventListener('keydown',keys)
+    navigation?.dispose()
     controls?.dispose()
     if(scene)disposeRoom(scene)
     renderer?.dispose()

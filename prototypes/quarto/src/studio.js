@@ -19,13 +19,14 @@ export function makeDesk(ctx){
   makeBottle(ctx,desk,top)
   makeHeadphones(ctx,desk)
   // The lanyards hang on the wall to the left of the setup.
+  const badges=group(scene,...desk.position.toArray())
   for(let i=0;i<2;i++){
     const x=-1.922+i*.267
-    cylinder(desk,brass,x,2.687,-.466,.04,.055).rotation.x=Math.PI/2
-    for(const side of [-1,1])rod(desk,black,[x,2.688,-.448],[x+side*.044,2.106,-.464],.012)
-    box(desk,steel,x,2.004,-.452,.155,.237,.026,.011)
-    box(desk,white,x,1.964,-.436,.14,.139,.007)
-    box(desk,black,x,1.928,-.431,.089,.012,.004)
+    cylinder(badges,brass,x,2.687,-.466,.04,.055).rotation.x=Math.PI/2
+    for(const side of [-1,1])rod(badges,black,[x,2.688,-.448],[x+side*.044,2.106,-.464],.012)
+    box(badges,steel,x,2.004,-.452,.155,.237,.026,.011)
+    box(badges,white,x,1.964,-.436,.14,.139,.007)
+    box(badges,black,x,1.928,-.431,.089,.012,.004)
   }
   makeChair(ctx)
   return desk

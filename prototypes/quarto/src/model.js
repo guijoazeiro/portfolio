@@ -132,8 +132,10 @@ export async function buildRoom() {
   shade(room,0,-.253,0,11.9,10,.96)
   shade(room,0,-.251,0,10.9,9.3,.91)
   const setDaylight = daylightRig({...ctx,view,lamp,hifi,desk})
+  // Preserve picking membership when meshes leave their original parents.
+  desk.traverse(obj=>{if(obj.isMesh)obj.userData.pick='desk'})
   batchRepeatedParts(scene)
-  return {scene, setDaylight}
+  return {scene, setDaylight,desk}
 }
 
 // Share a draw call for repeated keys, vinyl spines, casements and foliage.
@@ -143,7 +145,7 @@ function batchRepeatedParts(scene){
   scene.updateMatrixWorld(true)
   scene.traverse(obj=>{
     if(!obj.isMesh||obj.material.transparent)return
-    const id=obj.geometry.uuid+obj.material.uuid
+    const id=obj.geometry.uuid+obj.material.uuid+(obj.userData.pick||'')
     if(!sets.has(id))sets.set(id,[])
     sets.get(id).push(obj)
   })
@@ -151,6 +153,7 @@ function batchRepeatedParts(scene){
     if(objects.length<3)continue
     const first=objects[0]
     const batch=new T.InstancedMesh(first.geometry,first.material,objects.length)
+    batch.userData.pick=first.userData.pick
     batch.castShadow=first.castShadow
     batch.receiveShadow=first.receiveShadow
     objects.forEach((obj,i)=>{
