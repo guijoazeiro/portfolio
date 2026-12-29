@@ -5,16 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "build": "vite build && node scripts/buildStreams.mjs && node scripts/prepare-sites-build.mjs",
+    "build:vercel": "vite build --mode vercel --outDir dist/vercel",
+    "music:upload": "node scripts/uploadMusic.mjs",
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "3.0.1",
     "@vitejs/plugin-react": "5.0.4",
+    "hls.js": "1.7.5",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-icons": "^5.5.0",
     "three": "^0.160.1",
     "vite": "6.4.6"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0"
   }
 }

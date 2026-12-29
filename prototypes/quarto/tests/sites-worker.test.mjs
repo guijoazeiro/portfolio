@@ -66,3 +66,36 @@ test("emits the files required by Sites packaging", async () => {
   await access(new URL("../dist/server/index.js", import.meta.url));
   await access(new URL("../dist/.openai/hosting.json", import.meta.url));
 });
+
+test("playlist and segments reject navigation and cross-site requests before reaching assets", async () => {
+  for (const path of ["play.m3u8", "part-000.m4s", "init.mp4"]) {
+    for (const headers of [
+      {}, { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "document" },
+      { "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "audio" },
+      { Referer: "https://other.test" },
+    ]) {
+      const response = await worker.fetch(new Request("https://example.test/stream/jay-z/" + path, { headers }), {
+        ASSETS: { fetch: () => assert.fail("unexpected asset access") },
+      });
+      assert.equal(response.status, 403);
+    }
+  }
+});
+
+test("the player receives HLS with the right MIME, cache policy and range metadata", async () => {
+  const headers = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "empty" };
+  const stream = "https://example.test/stream/jay-z/";
+  const env = { ASSETS: { fetch: async () => new Response("segment", {
+    status: 206, headers: { "Content-Range": "bytes 0-6/80" },
+  }) } };
+  const result = await worker.fetch(new Request(stream + "part-000.m4s", { headers }), env);
+  assert.equal(result.status, 206);
+  assert.equal(result.headers.get("Content-Range"), "bytes 0-6/80");
+  assert.equal(result.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(result.headers.get("Content-Type"), "audio/mp4");
+  assert.equal(await result.text(), "segment");
+  const native = await worker.fetch(new Request(stream + "play.m3u8", {
+    headers: { Referer: "https://example.test/" },
+  }), env);
+  assert.equal(native.headers.get("Content-Type"), "application/vnd.apple.mpegurl");
+});

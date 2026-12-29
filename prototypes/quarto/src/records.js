@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { veneer } from './woodwork.js'
 import { makeTurntable, grooves } from './turntable.js'
 import { makeCollection } from './collection.js'
@@ -80,8 +81,22 @@ function speaker(ctx,hifi,wood){
   hifi.add(other)
 }
 
+// Print directly on the front board. A separate decal competes with the
+// cardboard for depth when the approach starts with a very long lens.
+export function sleeveFront(){
+  const board=new RoundedBoxGeometry(.704,.704,.009,2,.002)
+  const {position,uv}=board.attributes
+  // Project the full image onto the flat area and continue its outer pixels
+  // around the bevel instead of repeating the artwork on each narrow side.
+  for(let i=0;i<position.count;i++){
+    uv.setXY(i,T.MathUtils.clamp(.5+position.getX(i)/.7,0,1),
+      T.MathUtils.clamp(.5+position.getY(i)/.7,0,1))
+  }
+  return board
+}
+
 function display(ctx,hifi,wood,covers){
-  const {group,box,shade,mat,panel,brass,cylinder,rod}=ctx
+  const {group,box,shade,mat,mesh,brass,cylinder,rod}=ctx
   const ledge=group(hifi,0,1.941,-.346)
   shade(ledge,0,-.056,-.093,2.92,.32,.6,'wall')
   box(ledge,wood,0,-.032,0,2.39,.064,.19,.009)
@@ -92,21 +107,34 @@ function display(ctx,hifi,wood,covers){
     rod(ledge,brass,[side*.839,-.176,-.079],[side*.839,-.084,.033],.007)
     cylinder(ledge,brass,side*.839,-.195,-.076,.007,.006).rotation.x=Math.PI/2
   }
+  const front=sleeveFront()
   covers.forEach((map,i)=>{
     const x=(i-1)*.781
     shade(ledge,x,.315,-.092,.979,.993,.63,'wall')
     const sleeve=group(ledge,x,.003,.042)
+    sleeve.name='Capa de vinil'
     sleeve.rotation.x=-.158
     const edge=mat([0x241c1a,0x514f48,0x2a2220][i])
-    box(sleeve,edge,0,.352,0,.704,.704,.033,.004)
+    // The rightmost jacket opens to the left, away from the side wall.
+    const opening=x>0?-1:1
+    sleeve.userData.opening=opening
+    box(sleeve,edge,0,.352,-.012,.704,.704,.009,.002)
+    for(const side of [-1,1]){
+      box(sleeve,edge,0,.352+side*.348,0,.704,.008,.015)
+      box(sleeve,ctx.white,opening*.351,.352,side*.008,.001,.68,.001)
+    }
+    box(sleeve,edge,-opening*.348,.352,0,.008,.69,.015)
     // Printed paper retains some neutral fill under the amber sconce.
     const print=mat(0xa6a7ad,.62,0,map)
     print.emissive.set(0xffffff)
     print.emissiveMap=map
     print.emissiveIntensity=.61
-    panel(sleeve,print,0,.352,.017,.7,.7)
-    box(sleeve,ctx.ink,.352,.352,0,.001,.695,.013)
-    box(sleeve,ctx.white,.3526,.352,.002,.001,.664,.003)
+    mesh(sleeve,front,print,0,.352,.012,false).name='Arte do álbum'
+    // The shadow map is static. Keep the contact shadows on the ledge.
+    for(const part of sleeve.children){
+      part.userData.movable=true
+      part.castShadow=false
+    }
     shade(ledge,x,.001,.04,.887,.095,.8)
   })
 }
@@ -130,7 +158,7 @@ function lamp(ctx,hifi){
   ctx.glow(hifi,0xffa539,.54,.30,.165,3.055,.245)
 }
 
-export function makeRecords(ctx,covers){
+export function makeRecords(ctx,pressings){
   const hifi=ctx.group(ctx.scene,2.342,0,-2.718)
   hifi.name='Estante de discos'
   const grain=veneer()
@@ -140,8 +168,9 @@ export function makeRecords(ctx,covers){
   cabinet(ctx,hifi,wood)
   makeCollection(ctx,hifi,base,vinyl)
   speaker(ctx,hifi,walnut)
-  makeTurntable(ctx,hifi,top,walnut,vinyl)
-  display(ctx,hifi,wood,covers)
+  makeTurntable(ctx,hifi,top,walnut,vinyl,pressings)
+  display(ctx,hifi,wood,pressings.map(p=>p.cover))
+  hifi.traverse(obj=>{if(obj.isMesh)obj.userData.pick='records'})
   lamp(ctx,hifi)
   return hifi
 }

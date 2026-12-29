@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {albumShelf} from './albumShelf.js'
+import {interiorLayer} from './walls.js'
 
 const {lerp,clamp,smoothstep,radToDeg}=T.MathUtils
 const upAxis=new T.Vector3(0,1,0)
@@ -6,32 +8,45 @@ const seatDistance=1.74
 const halfHeight=aspect=>clamp(1.97/aspect,.84,1.8)
 const tapRadius=event=>event.pointerType==='touch'?9:5
 
-// The orbit camera stays parked. A long lens starts at its framing
-// (including off-centre projections), then opens up as we pass the chair.
+const aspectOf=orbit=>(orbit.right-orbit.left)/(orbit.top-orbit.bottom)
+
 export function frameDesk(camera,orbit,target,screen,progress,look){
+  const seat=screen.clone().add(new T.Vector3(0,-.148,0))
+  // In portrait, let the visitor turn to the other two monitors.
+  frameApproach(camera,orbit,target,progress,seat,halfHeight(aspectOf(orbit)),seatDistance,.255,look)
+}
+
+export function frameRecords(camera,orbit,target,origin,progress,viewportHeight){
+  const center=origin.clone().add(new T.Vector3(0,1.86,-.14))
+  // Reserve space for the raised sleeve above the platter and below the controls.
+  const inset=viewportHeight<=480?62:72
+  const height=Math.max(1.45/aspectOf(orbit),1.24,.96/Math.max(.55,1-2*inset/viewportHeight))
+  frameApproach(camera,orbit,target,progress,center,height,3.05,.285)
+}
+
+// The orbit camera stays parked. A long lens starts at its framing
+// (including off-centre projections), then opens up as we enter the room.
+function frameApproach(camera,orbit,target,progress,seat,finish,distance,pitch,look){
   const t=T.MathUtils.smootherstep(progress,0,1)
-  const aspect=(orbit.right-orbit.left)/(orbit.top-orbit.bottom)
   const half=(orbit.top-orbit.bottom)/(2*orbit.zoom)
   const center=new T.Vector3(0,(orbit.top+orbit.bottom)/2,0)
     .applyQuaternion(orbit.quaternion).add(target)
-  const seat=screen.clone().add(new T.Vector3(0,-.148,0))
   const aim=center.lerp(seat,t)
-  const pitch=.255
   const straight=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-pitch)
   camera.quaternion.slerpQuaternions(orbit.quaternion,straight,t)
-  // Frame the complete row on desktop. In portrait, keep the centre
-  // monitor legible and let the visitor turn to the other two.
-  const finish=halfHeight(aspect)
   const height=half*Math.pow(finish/half,t)
-  const radius=seatDistance/(.0003+.9997*t*t)
+  const radius=distance/(.0003+.9997*t*t)
   camera.position.set(0,0,radius).applyQuaternion(camera.quaternion).add(aim)
   camera.position.y+=.46*Math.sin(t*Math.PI)
   camera.lookAt(aim)
-  const turn=smoothstep(t,.55,1)
-  camera.rotateOnWorldAxis(upAxis,look.yaw*turn)
-  camera.rotateX(look.pitch*turn)
-  camera.zoom=lerp(1,look.zoom,turn)
-  camera.aspect=aspect
+  camera.zoom=1
+  if(look){
+    const turn=smoothstep(t,.55,1)
+    camera.rotateOnWorldAxis(upAxis,look.yaw*turn)
+    camera.rotateX(look.pitch*turn)
+    camera.zoom=lerp(1,look.zoom,turn)
+  }
+  camera.aspect=aspectOf(orbit)
   camera.fov=2*radToDeg(Math.atan(height/camera.position.distanceTo(aim)))
   camera.near=Math.max(.08,radius-12)
   camera.far=radius+18
@@ -41,24 +56,24 @@ export function frameDesk(camera,orbit,target,screen,progress,look){
 
 // Check the nearest solid surface, not a rectangle around the whole setup.
 // The floor shadows, bulb halos and sunbeams must never intercept a click.
-export function deskPicker(scene){
+export function roomPicker(scene){
   scene.updateMatrixWorld(true)
   const candidates=[],area=new T.Box3(),raycaster=new T.Raycaster()
-  scene.traverse(obj=>{
+  scene.traverseVisible(obj=>{
     if(!obj.isMesh||!obj.material.colorWrite)return
     if(obj.material.transparent&&(!obj.material.isMeshStandardMaterial||obj.material.opacity<.8))return
     const box=new T.Box3().setFromObject(obj)
-    if(obj.userData.pick==='desk')area.union(box)
+    if(obj.userData.pick)area.union(box)
     candidates.push({obj,box})
   })
   return (camera,point)=>{
     raycaster.setFromCamera(point,camera)
-    if(!raycaster.ray.intersectsBox(area))return false
+    if(!raycaster.ray.intersectsBox(area))return null
     const hits=[]
     for(const {obj,box} of candidates){
       if(raycaster.ray.intersectsBox(box))raycaster.intersectObject(obj,false,hits)
     }
-    return hits[0]?.object.userData.pick==='desk'
+    return hits[0]?.object.userData.pick??null
   }
 }
 
@@ -95,7 +110,7 @@ export function frameMonitor(lens,lcd,canvas,progress,pan=null){
   return width
 }
 
-export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,reducedMotion,onChange,onMonitorChange}){
+export function roomNavigation({canvas,scene,desk,hifi,camera,controls,invalidate,reducedMotion,onChange,onMonitorChange,onAlbumChange,onContact}){
   const lens=new T.PerspectiveCamera()
   const monitor=desk.getObjectByName('Monitor 2').getObjectByName('LCD')
   const screens={
@@ -108,45 +123,70 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
   const screen=monitor.getWorldPosition(new T.Vector3())
   const anchor=screen.clone().add(new T.Vector3(0,.32,0))
   const displays=desk.getObjectsByProperty('name','LCD').map(obj=>obj.material)
-  const hit=deskPicker(scene)
+  const hit=roomPicker(scene)
+  const origin=hifi.getWorldPosition(new T.Vector3())
+  const shelf=albumShelf(hifi,invalidate,reducedMotion,onAlbumChange,onContact)
+  const playerBounds=new T.Sphere(origin.clone().add(new T.Vector3(-.128,1.43,.035)),.34)
+  let playerVisible=true
+  const recordsAnchor=origin.clone().add(new T.Vector3(0,2.74,-.34))
   const pointers=new Map()
   const look={yaw:0,pitch:0,zoom:1}
   const root=canvas.parentElement
   const events=new AbortController()
-  let press=null,hover=false,glow=0,progress=0,atDesk=false,last=0
+  let press=null,hover=null,glow=0,progress=0,area=null,leaving=false,last=0
   let selected=null,framing=null,closeup=0,pan=null
-  const active=()=>atDesk||progress>0
-  const seated=()=>atDesk&&progress===1&&!selected&&!closeup
+  const active=()=>area!==null
+  const ready=()=>progress===1&&!leaving
+  const seated=()=>area==='desk'&&ready()&&!selected&&!closeup
   function highlight(value){
     if(hover===value)return
     hover=value
-    root.toggleAttribute('data-over-desk',value)
+    root.toggleAttribute('data-over-desk',value==='desk')
+    root.toggleAttribute('data-over-records',value==='records')
     invalidate()
   }
   function placeLabel(){
-    if(active())turn(0,0)
-    const p=anchor.clone().project(camera)
-    root.style.setProperty('--desk-x',((p.x+1)*50)+'%')
-    root.style.setProperty('--desk-y',((1-p.y)*50)+'%')
-    root.toggleAttribute('data-desk-outside',Math.abs(p.x)>1||Math.abs(p.y)>1)
-    highlight(false)
+    if(area==='desk')turn(0,0)
+    const projection=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    playerVisible=new T.Frustum().setFromProjectionMatrix(projection).intersectsSphere(playerBounds)
+    for(const [name,pos] of [['desk',anchor],['records',recordsAnchor]]){
+      const p=pos.clone().project(camera)
+      root.style.setProperty('--'+name+'-x',((p.x+1)*50)+'%')
+      root.style.setProperty('--'+name+'-y',((1-p.y)*50)+'%')
+      root.toggleAttribute('data-'+name+'-outside',Math.abs(p.x)>1||Math.abs(p.y)>1)
+    }
+    highlight(null)
   }
   function reset(){
     Object.assign(look,{yaw:0,pitch:0,zoom:1})
     invalidate()
   }
-  function visit(value){
+  function hoverAlbum(index){
+    shelf.hover(index)
+    root.toggleAttribute('data-over-album',index!==null)
+  }
+  function visit(destination){
     if(selected)return visitMonitor(null)
-    if(atDesk===value)return
-    if(value)reset()
-    atDesk=value
+    if(leaving)return
+    if(destination){
+      if(active())return
+      reset()
+      area=destination
+      if(area==='records')lens.layers.enable(interiorLayer)
+      else lens.layers.disable(interiorLayer)
+      onChange(area)
+    }else{
+      if(!active())return
+      leaving=true
+      root.toggleAttribute('data-records-ready',false)
+    }
     hoverScreen(null)
+    hoverAlbum(null)
     controls.enabled=false
     press=null
     pointers.clear()
-    highlight(false)
+    highlight(null)
     last=performance.now()
-    if(value)onChange(true)
     canvas.focus({preventScroll:true})
     invalidate()
   }
@@ -154,7 +194,7 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     for(const id of Object.keys(screens))root.toggleAttribute('data-over-'+id,name===id)
   }
   function visitMonitor(name){
-    if(!atDesk||selected===name)return
+    if(area!=='desk'||leaving||selected===name)return
     const previous=screens[selected]
     if(previous&&name&&closeup===1&&!pan){
       pan={from:previous,progress:0,duration:name==='skills'?980:760}
@@ -173,27 +213,37 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
   function update(now){
     const elapsed=Math.max(0,now-last)
     last=now
-    const goal=Number(atDesk)
+    const goal=Number(active()&&!leaving)
     if(reducedMotion.matches){
       pan=null
       if(!selected)closeup=0
     }
     if(progress!==goal&&!closeup){
-      progress=reducedMotion.matches?goal:clamp(progress+(atDesk?1:-1)*elapsed/1150,0,1)
+      progress=reducedMotion.matches?goal:clamp(progress+(leaving?-1:1)*elapsed/1150,0,1)
       if(progress!==goal)invalidate()
     }
-    if(!active()&&!controls.enabled){
+    // Keep the LP spinning in the room, without redrawing an off-screen deck.
+    if(area==='records'||(!area&&playerVisible)||shelf.transitioning())shelf.update(now,area==='records'&&ready(),progress===0)
+    if(leaving&&!progress){
+      leaving=false
+      area=null
       controls.enabled=true
-      onChange(false)
+      onChange(null)
     }
-    if(glow!==Number(hover)){
+    const deskGlow=Number(hover==='desk')
+    if(glow!==deskGlow){
       const step=reducedMotion.matches?1:Math.min(1,elapsed/135)
-      glow=lerp(glow,Number(hover),step)
-      if(Math.abs(glow-Number(hover))<.01)glow=Number(hover)
+      glow=lerp(glow,deskGlow,step)
+      if(Math.abs(glow-deskGlow)<.01)glow=deskGlow
       else invalidate()
       for(const material of displays)material.emissive.setScalar(1+.35*glow)
     }
     if(!active())return camera
+    if(area==='records'){
+      frameRecords(lens,camera,controls.target,origin,progress,canvas.clientHeight)
+      root.toggleAttribute('data-records-ready',ready())
+      return lens
+    }
     frameDesk(lens,camera,controls.target,screen,progress,look)
     if(progress===1&&(closeup||selected)){
       if(!closeup||reducedMotion.matches)framing=selected
@@ -231,15 +281,27 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     turn(0,0)
   }
   function key(event){
-    if(selected)return true
+    if(selected||leaving)return true
     const shortcut=event.key.toLowerCase()
-    if(atDesk&&(shortcut==='s'||shortcut==='p')&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    const plain=!event.ctrlKey&&!event.metaKey&&!event.altKey
+    if(area==='records'){
+      if(plain&&ready()&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){
+        shelf.step(event.key==='ArrowLeft'?-1:1)
+        return true
+      }
+      return false
+    }
+    if(!active()&&shortcut==='v'&&plain){
+      visit('records')
+      return true
+    }
+    if(area==='desk'&&(shortcut==='s'||shortcut==='p')&&plain){
       visitMonitor(shortcut==='s'?'skills':'portfolio')
       return true
     }
     if(event.key==='Enter'&&!event.repeat){
-      if(!active())visit(true)
-      else if(atDesk)visitMonitor('terminal')
+      if(!active())visit('desk')
+      else visitMonitor('terminal')
       return true
     }
     if(!active())return false
@@ -260,7 +322,8 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     const point=new T.Vector2(
       2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height)
     if(!active())return hit(camera,point)
-    if(!seated())return false
+    if(area==='records'&&ready())return shelf.pick(lens,point)
+    if(!seated())return null
     ray.setFromCamera(point,lens)
     const target=ray.intersectObjects(targets,false)[0]?.object
     if(!target)return null
@@ -268,7 +331,7 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
   }
   function down(event){
     if(selected){event.preventDefault();return}
-    highlight(false)
+    highlight(null)
     hoverScreen(null)
     if(!event.isPrimary||event.button!==0)press=null
     if(event.button!==0)return
@@ -277,7 +340,7 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     if(active())canvas.setPointerCapture(event.pointerId)
     if(event.isPrimary&&pointers.size===1&&!event.ctrlKey&&!event.shiftKey){
       const target=over(event)
-      if(target)press={point:point.clone(),target}
+      if(target!==null)press={point:point.clone(),target}
     }
   }
   function move(event){
@@ -285,6 +348,7 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     if(!prev){
       if(!event.buttons&&event.pointerType!=='touch'){
         if(!active())highlight(over(event))
+        else if(area==='records')hoverAlbum(over(event))
         else hoverScreen(over(event))
       }
       return
@@ -309,7 +373,8 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     if(start&&event.type==='pointerup'&&event.isPrimary&&event.button===0&&
       Math.hypot(start.point.x-event.clientX,start.point.y-event.clientY)<=tapRadius(event)&&start.target===over(event)){
       if(seated())visitMonitor(start.target)
-      else visit(true)
+      else if(area==='records')shelf.select(start.target)
+      else visit(start.target)
     }
   }
   const options={signal:events.signal}
@@ -318,8 +383,9 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
   canvas.addEventListener('pointerup',up,options)
   canvas.addEventListener('pointercancel',up,options)
   canvas.addEventListener('pointerleave',()=>{
-    highlight(false)
+    highlight(null)
     hoverScreen(null)
+    hoverAlbum(null)
   },options)
   canvas.addEventListener('wheel',event=>{
     if(!active())return
@@ -327,10 +393,13 @@ export function deskNavigation({canvas,scene,desk,camera,controls,invalidate,red
     if(seated())zoom(Math.exp(-clamp(event.deltaY,-200,200)*.0015))
   },{...options,passive:false})
   window.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&atDesk&&!event.repeat&&!event.isComposing){
+    if(area==='records'&&event.target!==canvas&&!event.defaultPrevented&&key(event)){
       event.preventDefault()
-      visit(false)
+    }
+    if(event.key==='Escape'&&active()&&!event.repeat&&!event.isComposing){
+      event.preventDefault()
+      visit(null)
     }
   },options)
-  return {active,visit,visitMonitor,update,key,zoom,reset,placeLabel,dispose:()=>events.abort()}
+  return {active,visit,visitMonitor,stepAlbum:shelf.step,stopAlbum:shelf.stop,update,key,zoom,reset,placeLabel,dispose:()=>events.abort()}
 }

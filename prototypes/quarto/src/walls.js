@@ -11,6 +11,7 @@ export const windowOpening={
   width:opening.end-opening.start,height:opening.top-opening.bottom
 }
 const baseHeight=.158
+export const interiorLayer=1
 
 // Layer periodic noise at different scales. The coarse layers vary the
 // colour very slightly while the finest layer gives the paint its stipple.
@@ -157,6 +158,15 @@ export function makeWalls(ctx,room){
   // The outer face blocks the sun even right at the skirting, where the
   // shadow bias would otherwise let light through the inside face.
   plaster.shadowSide=T.DoubleSide
+  // Only the camera inside the record corner sees these inward-facing
+  // surfaces. Leave the cutaway, room picking and shadow map untouched.
+  const inside=profileMesh(false)
+  const x=backLength-.012,y=height-.012
+  for(const [near,far,shade] of [[0,.16,.58],[.16,leftLength,1]]){
+    inside.quad([x,0,near,shade*.7],[x,0,far,.7],[x,y,far],[x,y,near,shade])
+    inside.quad([0,y,near,shade],[x,y,near,shade],[x,y,far],[0,y,far])
+  }
+  ctx.mesh(room,inside.build(),plaster,0,0,0,false).layers.set(interiorLayer)
   const enamel=new T.MeshStandardMaterial({
     color:0x333134,roughness:.48,bumpMap:paint,bumpScale:.045,vertexColors:true
   })

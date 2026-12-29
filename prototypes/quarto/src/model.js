@@ -5,6 +5,7 @@ import { makeWalls } from './walls'
 import { makeParquet } from './parquet'
 import { makePortrait } from './portrait'
 import { makeDesk } from './studio'
+import { albums } from './pressings.js'
 import { makeRecords } from './records'
 import { makeBed } from './bed'
 import { makePlants } from './bedroom'
@@ -15,15 +16,19 @@ import { makeWindow } from './windowFrame'
 
 export async function buildRoom() {
   const loader = new T.TextureLoader()
-  const [photo, daylight, racionais, jay, gunn] = await Promise.all([
-    'pele.jpeg', 'dia.png', 'sobrevivendo-no-inferno.jpg',
-    'reasonable-doubt.jpg', 'pray-for-paris.jpg'
-  ].map(async file=>{
-    const texture = await loader.loadAsync('./'+file)
-    texture.colorSpace = T.SRGBColorSpace
-    texture.anisotropy = 8
+  async function load(file){
+    const texture=await loader.loadAsync('./'+file)
+    texture.colorSpace=T.SRGBColorSpace
+    texture.anisotropy=8
     return texture
-  }))
+  }
+  const [photo,daylight,pressings]=await Promise.all([
+    load('pele.jpeg'),load('dia.png'),
+    Promise.all(albums.map(async album=>{
+      const [cover,print]=await Promise.all([load(album.file),load('selos/'+album.label.file)])
+      return {album,cover,print}
+    }))
+  ])
 
   const scene=new T.Scene()
   const textures={wood:oakMap(), weave:textileMap(), contact:contactMap()}
@@ -123,7 +128,7 @@ export async function buildRoom() {
   makePortrait(ctx,room,photo,view.uniforms.daylight)
 
   const desk=makeDesk(ctx)
-  const hifi=makeRecords(ctx, [racionais, jay, gunn])
+  const hifi=makeRecords(ctx,pressings)
   makeBed(ctx)
   const lamp=makeNightstand(ctx)
   makeBall(ctx)
@@ -135,7 +140,7 @@ export async function buildRoom() {
   // Preserve picking membership when meshes leave their original parents.
   desk.traverse(obj=>{if(obj.isMesh)obj.userData.pick='desk'})
   batchRepeatedParts(scene)
-  return {scene, setDaylight,desk}
+  return {scene,setDaylight,desk,hifi}
 }
 
 // Share a draw call for repeated keys, vinyl spines, casements and foliage.
@@ -144,7 +149,7 @@ function batchRepeatedParts(scene){
   const sets=new Map()
   scene.updateMatrixWorld(true)
   scene.traverse(obj=>{
-    if(!obj.isMesh||obj.material.transparent)return
+    if(!obj.isMesh||obj.material.transparent||obj.userData.movable)return
     const id=obj.geometry.uuid+obj.material.uuid+(obj.userData.pick||'')
     if(!sets.has(id))sets.set(id,[])
     sets.get(id).push(obj)

@@ -1,9 +1,12 @@
 import * as T from 'three'
 import { canvasMap } from './surfaces.js'
+import { paperGeometry, paperMaterial } from './pressings.js'
+import { mountArm, recordSurface } from './turntableMotion.js'
 
 const tau=Math.PI*2
 const plate=.172
-const vinylTop=.256
+const thickness=.006
+const matTop=recordSurface-thickness-.0014
 
 // Keep the grooves and paper label separate so the vinyl catches the light.
 export function grooves(){
@@ -37,37 +40,36 @@ export function grooves(){
   })
 }
 
-function label(){
-  return canvasMap(512,512,c=>{
-    c.translate(256,256)
-    c.fillStyle='#a7281a'
-    c.fillRect(-256,-256,512,512)
-    c.fillStyle='#201516'
-    c.fillRect(-256,-52,512,104)
-    c.strokeStyle=c.fillStyle='#ffecd2'
-    c.lineWidth=3
-    c.beginPath()
-    c.arc(0,0,237,0,tau)
-    c.stroke()
-    c.textAlign='center'
-    c.font='bold 52px Georgia,serif'
-    c.fillText('RACIONAIS',0,-111)
-    c.font='bold 21px sans-serif'
-    c.fillText('M C ’ S',0,-76)
-    c.fillText('33 ⅓',160,7)
-    c.font='bold 50px serif'
-    c.fillText('A',-160,16)
-    c.font='bold 25px Georgia,serif'
-    c.fillText('Sobrevivendo no Inferno',0,108)
-    c.font='16px sans-serif'
-    c.fillText('S T E R E O',0,150)
-  })
+function makeDiscs(ctx,wheel,vinyl,pressings){
+  // All three share the same spindle origin. The spindle itself stays on the deck.
+  const seat=ctx.group(wheel,0,recordSurface-thickness/2,0)
+  const grooves=new T.RingGeometry(.011,.312,128)
+  const rim=new T.CylinderGeometry(.312,.312,thickness,128,1,true)
+  for(const {album,print} of pressings){
+    const disc=ctx.group(seat)
+    disc.name='Vinil'
+    disc.userData.album=album.id
+    disc.rotation.x=-Math.PI/2
+    disc.visible=false
+    ctx.mesh(disc,rim,ctx.ink,0,0,0,false).rotation.x=Math.PI/2
+    const paper=paperGeometry(album.label,print.image)
+    const ink=paperMaterial(print,album.label)
+    for(const side of [1,-1]){
+      const flip=side===1?0:Math.PI
+      ctx.mesh(disc,grooves,vinyl,0,0,side*thickness/2,false).rotation.y=flip
+      ctx.mesh(disc,paper,ink,0,0,side*(thickness/2+.0005),false).rotation.y=flip
+    }
+    for(const part of disc.children)part.userData.movable=true
+  }
 }
 
-function platter(ctx,deck,vinyl){
+function platter(ctx,deck,vinyl,pressings){
   const {group,mesh,cylinder,mat,silver,ink,shade}=ctx
   const wheel=group(deck,-.128,0,0)
   shade(wheel,0,plate+.001,0,.87,.87,.85)
+  // Keep the spindle and the coordinate frame used for loading stationary.
+  const rotor=group(wheel)
+  rotor.name='Prato giratório'
   // The strobe dots wrap around the edge as a single band.
   const dots=canvasMap(2048,64,(c,w,h)=>{
     c.fillStyle='#212026'
@@ -79,16 +81,16 @@ function platter(ctx,deck,vinyl){
   })
   for(const [y,r,h,m] of [[.184,.313,.022,ink],[.213,.325,.042,silver],
     [.241,.319,.014,ink],[.252,.312,.008,ink]]){
-    mesh(wheel,new T.CylinderGeometry(r,r,h,128),m,0,y,0)
+    mesh(rotor,new T.CylinderGeometry(r,r,h,128),m,0,y,0)
   }
-  mesh(wheel,new T.CylinderGeometry(.3255,.3255,.032,128,1,true),mat(0xffffff,.41,.33,dots),0,.212,0)
-  function face(r,y,m){
-    const disc=mesh(wheel,new T.CircleGeometry(r,128),m,0,y,0,false)
-    disc.rotation.x=-Math.PI/2
-    return disc
+  mesh(rotor,new T.CylinderGeometry(.3255,.3255,.032,128,1,true),mat(0xffffff,.41,.33,dots),0,.212,0)
+  const rubber=mat(0x363437,.92)
+  mesh(rotor,new T.RingGeometry(.011,.312,128),rubber,0,matTop+.0002,0,false).rotation.x=-Math.PI/2
+  for(const radius of [.096,.108,.268,.28,.292,.304]){
+    mesh(rotor,new T.TorusGeometry(radius,.0014,6,96),ink,0,matTop,0,false).rotation.x=Math.PI/2
   }
-  face(.312,vinylTop+.0004,vinyl).name='Vinil no prato'
-  face(.102,vinylTop+.0013,mat(0xffffff,.8,0,label())).rotation.z=.19
+  for(const part of rotor.children)part.userData.movable=true
+  makeDiscs(ctx,wheel,vinyl,pressings)
   cylinder(wheel,silver,0,.274,0,.01,.035)
   ctx.oval(wheel,silver,0,.291,0,.01,.004,.01)
 }
@@ -109,11 +111,11 @@ function pickup(ctx,deck){
     box(pivot,iron,.059*s,.112,0,.022,.095,.044,.007)
     cylinder(pivot,silver,.072*s,.13,0,.015,.01).rotation.z=Math.PI/2
   }
-  // Rear counterweight, its rubber collar and the anti-skate dial.
-  rod(pivot,alloy,[0,.13,0],[.05,.13,-.143],.014)
+  const arm=mountArm(pivot)
+  rod(arm,alloy,[0,.13,0],[.05,.13,-.143],.014)
   for(const [start,end,r,m] of [[.057,.075,.044,ink],[.075,.084,.046,silver],
     [.084,.128,.046,iron],[.128,.134,.044,alloy]]){
-    rod(pivot,m,[.35*start,.13,-start],[.35*end,.13,-end],r)
+    rod(arm,m,[.35*start,.13,-start],[.35*end,.13,-end],r)
   }
   cylinder(pivot,ink,.078,.061,.068,.029,.047)
   cylinder(pivot,silver,.078,.087,.068,.028,.006)
@@ -121,11 +123,11 @@ function pickup(ctx,deck){
   const tube=new T.CatmullRomCurve3([
     [.365,.302,-.187],[.33,.306,-.094],[.259,.304,-.036],
     [.207,.302,.065],[.148,.297,.117]
-  ].map(p=>new T.Vector3(...p)))
-  mesh(deck,new T.TubeGeometry(tube,48,.01,14,false),alloy,0,0,0)
-  rod(deck,iron,[.165,.297,.103],[.128,.297,.132],.016)
+  ].map(p=>new T.Vector3(...p).sub(pivot.position)))
+  mesh(arm,new T.TubeGeometry(tube,48,.01,14,false),alloy,0,0,0)
+  rod(arm,iron,[-.2,.125,.29],[-.237,.125,.319],.016)
   // Local +Z runs along the headshell, towards the needle.
-  const head=group(deck,.066,vinylTop,.18)
+  const head=group(arm,-.299,recordSurface-plate-.0005,.367)
   head.rotation.y=-.915
   box(head,black,0,.041,-.027,.044,.015,.108,.005)
   for(const x of [-.012,.012])cylinder(head,silver,x,.05,-.009,.004,.004)
@@ -134,6 +136,14 @@ function pickup(ctx,deck){
   rod(head,silver,[0,.009,-.004],[0,.0005,0],.0019)
   rod(head,alloy,[.016,.043,-.005],[.044,.066,-.012],.0035)
   rod(head,alloy,[.044,.066,-.012],[.065,.066,-.021],.0035)
+  // The room shadow map is baked once. Keep the moving pickup out of it.
+  arm.traverse(part=>{
+    if(!part.isMesh)return
+    part.userData.movable=true
+    part.castShadow=false
+  })
+  const contact=ctx.shade(deck,.09,recordSurface+.0004,.197,.067,.045,0)
+  contact.name='Sombra da agulha'
   cylinder(deck,black,.344,.224,.065,.024,.104)
   box(deck,iron,.344,.272,.065,.071,.015,.025,.004)
   for(const x of [.316,.372])box(deck,black,x,.289,.065,.01,.036,.025,.004)
@@ -194,7 +204,7 @@ function controls(ctx,deck){
   box(deck,silver,.474,.206,.165,.059,.003,.003)
 }
 
-export function makeTurntable(ctx,hifi,top,wood,vinyl){
+export function makeTurntable(ctx,hifi,top,wood,vinyl,pressings){
   const {group,cylinder,box,shade,black,ink,mat,panel}=ctx
   const deck=group(hifi,0,top,.035)
   deck.name='Toca-discos'
@@ -211,7 +221,7 @@ export function makeTurntable(ctx,hifi,top,wood,vinyl){
   box(deck,ctx.silver,0,.165,0,1.144,.014,.748,.005)
   const print=mat(0xffffff,.44,.23,faceplate())
   panel(deck,print,0,plate+.0004,0,1.144,.748).rotation.x=-Math.PI/2
-  platter(ctx,deck,vinyl)
+  platter(ctx,deck,vinyl,pressings)
   pickup(ctx,deck)
   controls(ctx,deck)
 }

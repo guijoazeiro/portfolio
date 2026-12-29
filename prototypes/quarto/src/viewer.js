@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildRoom, disposeRoom } from './model'
-import { deskNavigation } from './deskCamera.js'
+import { roomNavigation } from './deskCamera.js'
+import { albumShelf } from './albumShelf.js'
 
-export function mountViewer(canvas, initialDay, onReady, onError, detail=null,onDeskChange=()=>{},onMonitorChange=()=>{}){
+export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onError,onAreaChange,onMonitorChange,onAlbumChange,onContact}){
   const windowView=detail==='janela'
   const latchView=detail==='fecho'
   const wallView=detail==='paredes'
@@ -14,7 +15,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
   const keyboardView=detail==='teclado'
   const headphonesView=detail==='fone'
   const bottleView=detail==='garrafa'
-  let stopped=false, frame=0, scene,renderer,observer,controls,navigation
+  let stopped=false, frame=0, scene,renderer,observer,controls,navigation,previewPlayer
   let room, from=Number(initialDay), daylight=from, to=from, changed=0
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   function setDay(value){
@@ -54,6 +55,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
         room.setDaylight(daylight)
         if(t<1)invalidate()
       }
+      previewPlayer?.update(now,true,false)
       renderer.render(scene,navigation?.update(now)??camera)
     })
   }
@@ -117,6 +119,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
       e.preventDefault()
       return
     }
+    if(navigation?.active())return
     const offset=camera.position.clone().sub(controls.target)
     const angles=new T.Spherical().setFromVector3(offset)
     switch(e.key){
@@ -144,6 +147,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
     renderer.shadowMap.needsUpdate=true
     room=await buildRoom()
     scene=room.scene
+    if(recordsView)room.hifi.getObjectByName('Vinil').visible=true
     room.setDaylight(daylight)
     if(stopped){disposeRoom(scene);return}
     // The optional close-up shares the room, lighting and orbit controls.
@@ -168,6 +172,7 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
     if(playerView){
       scene.getObjectByName('Toca-discos').getWorldPosition(center)
       center.y+=.153
+      previewPlayer=albumShelf(room.hifi,invalidate,reducedMotion,onAlbumChange,onContact,previewIndex)
     }
     if(portraitView)scene.getObjectByName('Quadro do Pelé').getWorldPosition(center)
     if(floorView)center.set(.71,0,.81)
@@ -227,10 +232,12 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
     }
     controls.minZoom=.85
     controls.maxZoom=windowView?4.5:2.65
-    if(!detail)navigation=deskNavigation({
-      canvas,scene,desk:room.desk,camera,controls,invalidate,reducedMotion,onChange:onDeskChange,onMonitorChange
+    if(!detail)navigation=roomNavigation({
+      canvas,scene,desk:room.desk,hifi:room.hifi,camera,controls,invalidate,reducedMotion,
+      onChange:onAreaChange,onMonitorChange,onAlbumChange,onContact
     })
     controls.addEventListener('change',fit)
+    reducedMotion.addEventListener('change',invalidate)
     canvas.addEventListener('keydown',keys)
     observer=new ResizeObserver(fit)
     observer.observe(canvas)
@@ -240,11 +247,15 @@ export function mountViewer(canvas, initialDay, onReady, onError, detail=null,on
   }
   // Starting on the next frame avoids building a second context in StrictMode.
   const boot=requestAnimationFrame(()=>start().catch(e=>{if(!stopped){console.error(e);onError()}}))
-  return {zoom,reset,setDay,visitDesk:value=>navigation?.visit(value),visitMonitor:name=>navigation?.visitMonitor(name),dispose(){
+  return {zoom,reset,setDay,visit:area=>navigation?.visit(area),stepAlbum:step=>navigation?.stepAlbum(step),
+    stopAlbum:()=>previewPlayer?previewPlayer.stop():navigation?.stopAlbum(),
+    restartPreview:()=>previewPlayer?.select(previewIndex),
+    visitMonitor:name=>navigation?.visitMonitor(name),dispose(){
     stopped=true
     cancelAnimationFrame(boot)
     cancelAnimationFrame(frame)
     observer?.disconnect()
+    reducedMotion.removeEventListener('change',invalidate)
     canvas.removeEventListener('keydown',keys)
     navigation?.dispose()
     controls?.dispose()

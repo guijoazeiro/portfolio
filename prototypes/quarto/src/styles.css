@@ -24,11 +24,12 @@ button svg{width:18px;height:18px}
 @media(max-width:300px){.hint{display:none}}
 main:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 36% 33%,#fff5db,#e1d7c7 58%,#bcb4ad);opacity:0;transition:opacity .95s ease-in-out}
 .day:before{opacity:1}
-.time{position:absolute;top:max(22px,env(safe-area-inset-top));right:26px;display:flex;gap:2px;padding:4px;border-radius:32px;background:#201b1ad6;box-shadow:inset 0 0 0 1px #f3e3d327,0 4px 18px #14090318;backdrop-filter:blur(14px)}
+.room-tools{position:absolute;top:max(22px,env(safe-area-inset-top));right:26px;display:flex;gap:9px;z-index:2}
+.time,.sound-toggle,.sound-panel{display:flex;gap:2px;padding:4px;border-radius:32px;background:#201b1ad6;box-shadow:inset 0 0 0 1px #f3e3d327,0 4px 18px #14090318;backdrop-filter:blur(14px)}
 .time button{width:auto;display:flex;gap:6px;align-items:center;justify-content:center;font:500 13px/1 system-ui;padding:0 14px;border-radius:24px;height:36px;transition:color .25s,background .25s}
 .time button[aria-pressed=true]{background:#efe2ce;color:#30261d}
 .time button svg{width:17px;height:17px;stroke-width:1.7}
-.day .time,.day .controls{background:#fffcf1de;box-shadow:inset 0 0 0 1px #fff8,0 3px 14px #27160820}
+.day .time,.day .controls,.day .sound-toggle,.day .sound-panel{background:#fffcf1de;box-shadow:inset 0 0 0 1px #fff8,0 3px 14px #27160820}
 .day button,.day:not([data-focus="pele"],[data-focus="paredes"],[data-focus="janela"],[data-focus="fecho"],[data-focus="mesa"]) .hint,.day:not([data-focus="pele"],[data-focus="paredes"],[data-focus="janela"],[data-focus="fecho"],[data-focus="mesa"]) .hint svg{color:#3b3530;text-shadow:none}
 main:is([data-focus="piso"],[data-focus="paredes"],[data-focus="janela"],[data-focus="fecho"],[data-focus="mesa"]) .hint{color:#fff5e5;text-shadow:0 1px 3px #211006,0 0 7px #241307}
 main:is([data-focus="piso"],[data-focus="paredes"],[data-focus="janela"],[data-focus="fecho"],[data-focus="mesa"]) .hint svg{color:inherit;filter:drop-shadow(0 1px 2px #241307)}
@@ -37,21 +38,57 @@ main:is([data-focus="piso"],[data-focus="paredes"],[data-focus="janela"],[data-f
 .day .time button[aria-pressed=true] svg{color:#ffda82}
 .day .controls button:last-child:before{background:#4a382a2e}
 .day button:focus-visible,.day canvas:focus-visible{outline-color:#785c3c}
-@media(max-width:650px),(max-height:480px){.time{top:max(12px,env(safe-area-inset-top));right:14px}.time button{padding:0 12px}}
+@media(max-width:650px),(max-height:480px){.room-tools{top:max(12px,env(safe-area-inset-top));right:14px}.time button{padding:0 12px}}
 @media(prefers-reduced-motion:reduce){main:before,.time button{transition:none!important}}
 
-/* The marker follows the top edge of the centre display as the room rotates. */
+.sound-toggle{align-items:center;justify-content:center;min-width:44px;width:auto;height:44px;gap:8px;padding:0 13px;font:500 13px system-ui}
+.sound-toggle:hover,.sound-toggle[aria-expanded=true]{background:#403632}
+.day .sound-toggle:hover,.day .sound-toggle[aria-expanded=true]{background:#fffdf8}
+.meter{display:flex;align-items:center;gap:2px;height:16px;color:#eabe82}
+.day .meter{color:#815121}
+.meter i{width:2px;border-radius:1px;background:currentColor;height:75%;animation:level .62s ease-in-out infinite alternate}
+.meter i:nth-child(2){height:100%;animation-delay:-.35s}
+.meter i:nth-child(3){height:55%;animation-delay:-.5s}
+.meter i:nth-child(4){height:85%;animation-delay:-.16s}
+@keyframes level{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.meter i{animation:none}}
+.sound-panel{position:absolute;top:calc(100% + 8px);right:0;width:min(242px,100% + 60px,100vw - 28px);max-height:calc(100dvh - 78px);overflow:auto;padding:12px;flex-direction:column;border-radius:20px;background:#211b19f2;color:#fff1dc}
+.day .sound-panel{color:#3b3530;background:#fffcf1f2}
+.current-sound,.level,.track-choice{display:flex;align-items:center;gap:9px}
+.current-sound{padding:2px 5px}
+.current-sound div{min-width:0}
+.current-sound svg{flex:none;width:30px;height:30px;stroke-width:1.35}
+.current-sound strong{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sound-panel small{display:block;font-size:12px;opacity:.8}
+.level{gap:6px}
+.level button{width:36px}
+.level input{flex:1;min-width:0;accent-color:#efc590;cursor:pointer}
+.day .level input{accent-color:#7b5636}
+.level small{font-variant-numeric:tabular-nums;text-align:right;min-width:4ch}
+.track-choice{width:100%;height:36px;justify-content:center;font:500 13px/1 system-ui;background:#fff1dc12}
+.day .track-choice{background:#30271c0d}
+.day .track-choice:hover{background:#30271c1f}
+@media(max-width:440px){
+  .room-tools:has(.record-sound) .time span{display:none}
+  .room-tools:has(.record-sound) .time button{width:36px;padding:0}
+  .sound-panel{width:min(242px,100vw - 28px)}
+  main:not([data-focus="vitrola"]) .sound-toggle span{display:none}
+}
+
+/* Place the markers above the monitor and the record sleeves as the room rotates. */
 .explore,.back{position:absolute;display:flex;align-items:center;justify-content:center;width:auto;white-space:nowrap;font:500 13px/1 system-ui;border-radius:24px}
 .explore{left:clamp(70px,var(--desk-x),100% - 70px);top:var(--desk-y);height:40px;min-width:40px;transform:translate(-50%,-100%);color:#fff0da}
+.explore.records{left:clamp(72px,var(--records-x),100% - 72px);top:var(--records-y)}
 .explore:before{content:"";position:absolute;width:7px;height:7px;background:#ffedcd;border:4px solid #34271bcc;border-radius:50%;box-shadow:0 0 0 1px #ffe6bf8a,0 1px 6px #130e0e70;transition:opacity .16s}
 .explore span,.back{align-items:center;gap:7px;padding:0 14px;background:#211b19e8;color:#fff1dc;box-shadow:inset 0 0 0 1px #ffe7cf42,0 3px 12px #170e0b2b;backdrop-filter:blur(10px)}
 .explore span{display:flex;position:absolute;min-height:32px;border-radius:20px;opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .16s,transform .2s}
 .explore span svg{width:15px;height:15px}
 .explore:hover,.explore:focus-visible{background:transparent}
-:is([data-over-desk] .explore,.explore:hover,.explore:focus-visible):before{opacity:0}
-:is([data-over-desk] .explore,.explore:hover,.explore:focus-visible) span{opacity:1;transform:none;pointer-events:auto}
-[data-over-desk] canvas:not(:active){cursor:pointer}
-[data-desk-outside] .explore{display:none}
+:is([data-over-desk] .desk,[data-over-records] .records,.explore:hover,.explore:focus-visible):before{opacity:0}
+:is([data-over-desk] .desk,[data-over-records] .records,.explore:hover,.explore:focus-visible) span{opacity:1;transform:none;pointer-events:auto}
+[data-records-ready] canvas{cursor:default}
+:is([data-over-desk],[data-over-records],[data-over-album]) canvas:not(:active){cursor:pointer}
+[data-desk-outside] .desk,[data-records-outside] .records{display:none}
 .back{top:max(22px,env(safe-area-inset-top));left:26px;height:44px}
 .back kbd{padding:3px 5px;border-radius:5px;box-shadow:0 0 0 1px #ffe6cd55;font:11px/1 system-ui}
 .back:hover{background:#403632}
@@ -68,6 +105,22 @@ main[data-focus="mesa"] .hint{padding:0 14px;border-radius:22px;background:#1713
   main[data-focus="mesa"] .hint{padding:0 9px;font-size:11px;gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.explore:before,.explore span{transition:none}}
+
+.record-picker{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;justify-content:space-between;width:min(366px,94%);padding:6px;border-radius:32px;background:#211b19e8;color:#fff1dc;box-shadow:inset 0 0 0 1px #ffe7cf42,0 3px 12px #170e0b2b;backdrop-filter:blur(12px);visibility:hidden;opacity:0;transition:opacity .2s,transform .2s}
+[data-records-ready] .record-picker{visibility:visible;opacity:1;transform:translateX(-50%)}
+.record-picker button{flex:none;color:inherit}
+.record-picker [role="status"]{flex:1;text-align:center;line-height:1.25}
+.record-picker .stop-record{background:#fff1dc1c}
+.record-picker .stop-record:hover{background:#fff1dc36}
+.day .record-picker .stop-record{background:#30271c12}
+.day .record-picker .stop-record:hover{background:#30271c25}
+.record-picker span{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500}
+.record-picker span svg{width:21px;height:21px}
+.record-picker strong{display:block;font-weight:600}
+.record-picker small{display:block;font-size:12px;opacity:.78;margin-top:2px}
+.day .record-picker{background:#fffcf1eb;color:#3b3530}
+@media(max-height:480px),(max-width:365px){.record-picker{bottom:max(10px,env(safe-area-inset-bottom));font-size:13px;padding:3px}}
+@media(prefers-reduced-motion:reduce){.record-picker{transition:none}}
 
 /* All three shortcuts stay in reach even if the monitor is outside the frame. */
 :is([data-over-skills],[data-over-portfolio],[data-over-terminal]) canvas:not(:active){cursor:pointer}
