@@ -3,8 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildRoom, disposeRoom } from './model'
 import { roomNavigation } from './deskCamera.js'
 import { albumShelf } from './albumShelf.js'
+import { ballControls } from './ballControls.js'
 
-export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onError,onAreaChange,onMonitorChange,onAlbumChange,onContact}){
+export function mountViewer(canvas,initialDay,{detail,previewIndex,ballButton,onHits,onReady,onError,onAreaChange,onMonitorChange,onAlbumChange,onContact}){
   const windowView=detail==='janela'
   const latchView=detail==='fecho'
   const wallView=detail==='paredes'
@@ -15,7 +16,7 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
   const keyboardView=detail==='teclado'
   const headphonesView=detail==='fone'
   const bottleView=detail==='garrafa'
-  let stopped=false, frame=0, scene,renderer,observer,controls,navigation,previewPlayer
+  let stopped=false, frame=0, scene,renderer,observer,controls,navigation,previewPlayer,football
   let room, from=Number(initialDay), daylight=from, to=from, changed=0
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   function setDay(value){
@@ -56,6 +57,7 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
         if(t<1)invalidate()
       }
       previewPlayer?.update(now,true,false)
+      football?.update(now)
       renderer.render(scene,navigation?.update(now)??camera)
     })
   }
@@ -94,6 +96,7 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
     camera.right=h*aspect
     camera.updateProjectionMatrix()
     navigation?.placeLabel()
+    football?.place()
     invalidate()
   }
   const reset=()=>{
@@ -111,6 +114,7 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
     camera.zoom=T.MathUtils.clamp(camera.zoom*amount,controls.minZoom,controls.maxZoom)
     camera.updateProjectionMatrix()
     navigation?.placeLabel()
+    football?.place()
     invalidate()
   }
   const keys=(e)=>{
@@ -120,6 +124,11 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
       return
     }
     if(navigation?.active())return
+    if(football&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat){
+      if(/^[1-5]$/.test(e.key))return football.aimAt(Number(e.key))
+      if(e.key.toLowerCase()==='b')return football.kick(e.shiftKey)
+      if(e.key.toLowerCase()==='r')return football.reset()
+    }
     const offset=camera.position.clone().sub(controls.target)
     const angles=new T.Spherical().setFromVector3(offset)
     switch(e.key){
@@ -234,8 +243,12 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
     controls.maxZoom=windowView?4.5:2.65
     if(!detail)navigation=roomNavigation({
       canvas,scene,desk:room.desk,hifi:room.hifi,camera,controls,invalidate,reducedMotion,
-      onChange:onAreaChange,onMonitorChange,onAlbumChange,onContact
+      onChange:area=>{
+        if(area==='records')football?.restock(reducedMotion.matches)
+        onAreaChange(area)
+      },onMonitorChange,onAlbumChange,onContact
     })
+    if(!detail)football=ballControls({room,button:ballButton,canvas,camera,renderer,invalidate,onHits})
     controls.addEventListener('change',fit)
     reducedMotion.addEventListener('change',invalidate)
     canvas.addEventListener('keydown',keys)
@@ -248,7 +261,12 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
   // Starting on the next frame avoids building a second context in StrictMode.
   const boot=requestAnimationFrame(()=>start().catch(e=>{if(!stopped){console.error(e);onError()}}))
   return {zoom,reset,setDay,visit:area=>navigation?.visit(area),stepAlbum:step=>navigation?.stepAlbum(step),
-    stopAlbum:()=>previewPlayer?previewPlayer.stop():navigation?.stopAlbum(),
+    resetBall:()=>football?.reset(),
+    stopAlbum:()=>{
+      if(previewPlayer)return previewPlayer.stop()
+      football?.restock(reducedMotion.matches)
+      navigation?.stopAlbum()
+    },
     restartPreview:()=>previewPlayer?.select(previewIndex),
     visitMonitor:name=>navigation?.visitMonitor(name),dispose(){
     stopped=true
@@ -258,6 +276,7 @@ export function mountViewer(canvas,initialDay,{detail,previewIndex,onReady,onErr
     reducedMotion.removeEventListener('change',invalidate)
     canvas.removeEventListener('keydown',keys)
     navigation?.dispose()
+    football?.dispose()
     controls?.dispose()
     if(scene)disposeRoom(scene)
     renderer?.dispose()

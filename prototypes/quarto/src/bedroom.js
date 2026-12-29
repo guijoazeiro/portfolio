@@ -51,20 +51,32 @@ function stand(ctx,plant,radius,height,depth){
   }
 }
 
+const bracketHeight=3.924,cordHeight=bracketHeight-.073
+
+export function suspendPlant(plant){
+  // The bottom of the ring is where the three cords meet.
+  const pivot=new T.Group()
+  pivot.name='Suspensão da jiboia'
+  pivot.position.copy(plant.position)
+  pivot.position.y=cordHeight
+  plant.parent.add(pivot)
+  plant.position.sub(pivot.position)
+  pivot.add(plant)
+  return pivot
+}
+
 function hanger(ctx,plant){
   const {brass,iron,rod,mesh,oval}=ctx
   const cord=ctx.mat(0xc19765,.87)
   // The bracket runs from the plaster above the window to the suspension ring.
-  const height=3.924-plant.position.y
-  const anchor=ctx.group(plant,0,height,0)
-  anchor.rotation.y=-plant.rotation.y
+  const anchor=ctx.group(plant.parent,plant.position.x,bracketHeight,plant.position.z)
   rod(anchor,iron,[-.455,0,0],[0,0,0],.014)
   rod(anchor,iron,[-.454,-.124,0],[-.23,0,0],.009)
-  mesh(plant,new T.TorusGeometry(.038,.007,8,24),brass,0,height-.04,0)
+  mesh(anchor,new T.TorusGeometry(.038,.007,8,24),brass,0,-.04,0).rotation.y=plant.rotation.y
   for(let i=0;i<3;i++){
     const a=i*2*PI/3+.36
     const point=[.226*sin(a),.01,.226*cos(a)]
-    rod(plant,cord,[0,height-.073,0],point,.0055)
+    rod(plant,cord,[0,cordHeight-plant.position.y,0],point,.0055)
     rod(plant,cord,point,[.14*sin(a),-.235,.14*cos(a)],.0055)
     oval(plant,brass,point[0],point[1],point[2],.014,.015,.014)
   }
@@ -94,5 +106,10 @@ export function makePlants(ctx){
 
   const suspended=pot('Jiboia da janela',-3.10,2.985,-.686,.212,.244,clay)
   hanger(ctx,suspended)
-  hangingPothos(ctx,suspended)
+  const leaves=group(suspended)
+  leaves.name='Folhas da jiboia'
+  hangingPothos(ctx,leaves)
+  suspendPlant(suspended)
+  // Keep the gravel and cords out of the room's static world-space batches.
+  suspended.traverse(obj=>{if(obj.isMesh)obj.userData.movable=true})
 }

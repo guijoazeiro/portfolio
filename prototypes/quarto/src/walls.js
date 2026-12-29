@@ -4,6 +4,8 @@ import { canvasMap, randomSequence } from './surfaces.js'
 const cornerX=-3.55,cornerZ=-3.16
 const thickness=.18,height=4
 const backLength=7.28,leftLength=6.49
+// Continue the two cutaway sides at the edge of the parquet.
+export const roomBounds={left:cornerX,right:cornerX+backLength,back:cornerZ,front:cornerZ+leftLength,height}
 // Coordinates on the left wall, measured from the inside corner.
 const opening={start:.23,end:3.10,bottom:.66,top:3.73}
 export const windowOpening={

@@ -95,6 +95,19 @@ export function sleeveFront(){
   return board
 }
 
+// The player lifts the jacket from its base. Give the fall a separate
+// pivot through the centre so it can't overwrite the player's transforms.
+export function mountSleeve(ledge,x){
+  const pivot=new T.Group(),sleeve=new T.Group()
+  sleeve.name='Capa de vinil'
+  sleeve.rotation.x=-.158
+  sleeve.position.set(0,-.352,0).applyQuaternion(sleeve.quaternion)
+  pivot.position.set(x,.003,.042).sub(sleeve.position)
+  pivot.add(sleeve)
+  ledge.add(pivot)
+  return sleeve
+}
+
 function display(ctx,hifi,wood,covers){
   const {group,box,shade,mat,mesh,brass,cylinder,rod}=ctx
   const ledge=group(hifi,0,1.941,-.346)
@@ -110,10 +123,20 @@ function display(ctx,hifi,wood,covers){
   const front=sleeveFront()
   covers.forEach((map,i)=>{
     const x=(i-1)*.781
-    shade(ledge,x,.315,-.092,.979,.993,.63,'wall')
-    const sleeve=group(ledge,x,.003,.042)
-    sleeve.name='Capa de vinil'
-    sleeve.rotation.x=-.158
+    const wall=shade(ledge,x,.315,-.092,.979,.993,.63,'wall')
+    const base=shade(ledge,x,.001,.04,.887,.095,.8)
+    const floor=shade(hifi,0,.003,0,1.18,1.18,.86)
+    floor.visible=false
+    const sleeve=mountSleeve(ledge,x)
+    sleeve.userData.placeShadow=(point,falling)=>{
+      wall.visible=base.visible=!falling
+      floor.visible=falling&&point.y<1
+      if(floor.visible){
+        floor.position.set(point.x,.003,point.z)
+        hifi.worldToLocal(floor.position)
+        floor.material.opacity=.86/(1+5*point.y)
+      }
+    }
     const edge=mat([0x241c1a,0x514f48,0x2a2220][i])
     // The rightmost jacket opens to the left, away from the side wall.
     const opening=x>0?-1:1
@@ -130,12 +153,11 @@ function display(ctx,hifi,wood,covers){
     print.emissiveMap=map
     print.emissiveIntensity=.61
     mesh(sleeve,front,print,0,.352,.012,false).name='Arte do álbum'
-    // The shadow map is static. Keep the contact shadows on the ledge.
+    // The shadow map is static. Use separate ledge and floor shadows.
     for(const part of sleeve.children){
       part.userData.movable=true
       part.castShadow=false
     }
-    shade(ledge,x,.001,.04,.887,.095,.8)
   })
 }
 

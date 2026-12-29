@@ -9,7 +9,7 @@ import {initialTab,tabs} from './portfolioContent.js'
 import {Skills} from './Skills.jsx'
 import {Terminal} from './Terminal.jsx'
 
-import { TbArrowLeft, TbChevronLeft, TbChevronRight, TbVinyl, TbPlayerStopFilled, TbArrowUpRight, TbRotate360, TbRotate, TbMinus, TbPlus, TbSun, TbMoon, TbBriefcase, TbTerminal2, TbCode } from 'react-icons/tb'
+import { TbArrowLeft, TbChevronLeft, TbChevronRight, TbVinyl, TbPlayerStopFilled, TbArrowUpRight, TbRotate360, TbRotate, TbMinus, TbPlus, TbSun, TbMoon, TbBriefcase, TbTerminal2, TbCode, TbBallFootball } from 'react-icons/tb'
 
 const params=new URLSearchParams(window.location.search)
 const focus=params.get('foco')
@@ -31,6 +31,10 @@ const description={
 
 export function App(){
   const canvas=useRef(null)
+  const ballButton=useRef(null)
+  const [hits,setHits]=useState({bottle:false,albums:0,portrait:false})
+  const resetLabel=hits.albums||hits.portrait?'Repor tudo':hits.bottle?'Repor bola e garrafa':'Repor bola'
+  const ballHint=!hits.portrait?'Mire no quadro ou no vaso':hits.albums<albums.length?'Arraste até uma capa':hits.bottle?'Mire no vaso':'Arraste até a garrafa'
   const viewer=useRef(null)
   const [day,setDay]=useState(()=>{
     try { return localStorage.getItem('quarto.turno')==='dia' }
@@ -64,7 +68,7 @@ export function App(){
     })
     player.current=audio
     viewer.current=mountViewer(canvas.current,day,{
-      detail,previewIndex,onReady:()=>setStatus('ready'),onError:()=>setStatus('error'),
+      detail,previewIndex,ballButton:ballButton.current,onHits:setHits,onReady:()=>setStatus('ready'),onError:()=>setStatus('error'),
       onAreaChange:setArea,onMonitorChange:changeMonitor,onContact:audio.contact,
       onAlbumChange:index=>{
         setAlbumIndex(index)
@@ -98,9 +102,15 @@ export function App(){
     ? 'Estante de discos. Use as setas para a esquerda e para a direita para escolher o vinil. A música começa quando a agulha encosta no disco. Esc volta ao quarto.'
     : atDesk
       ? 'Vista da mesa com três monitores. Pressione S para explorar a stack, P para abrir o portfólio, Enter para abrir o terminal ou Esc para voltar ao quarto.'
-      : description+(detail?'':' Pressione Enter para explorar o setup ou V para explorar os discos.')
+      : description+(detail?'':' Pressione Enter para explorar o setup, V para explorar os discos, B para chutar, Shift+B para mirar na garrafa, 1 a 3 nos discos, 4 no quadro do Pelé, 5 no vaso pendurado ou R para repor tudo.')
   return <main data-focus={atDesk?'mesa':atRecords?'discos':detail} className={day?'day':'night'} aria-label="Quarto do Guilherme em 3D">
     <canvas ref={canvas} tabIndex={monitor?-1:0} aria-hidden={!!monitor} aria-label={atRecords?instructions:instructions+' Gire com as setas, use mais e menos para o zoom e zero para restaurar a vista.'} />
+    {!detail&&<button ref={ballButton} className="kick" hidden={status!=='ready'||!!area}
+      aria-label="Chutar bola" aria-keyshortcuts="B Shift+B 1 2 3 4 5" aria-description="Toque para chutar baixo. Arraste mais longe para chutar alto. Mire na garrafa, nas capas dos discos, no quadro do Pelé ou no vaso pendurado.">
+      <span aria-hidden="true"><TbBallFootball/>{ballHint}</span>
+      <i aria-hidden="true"/>
+      <svg className="flight" aria-hidden="true"><path/><circle/>{albums.map(album=><circle key={album.id}/>)}<circle/><circle/></svg>
+    </button>}
     {status==='loading'&&<p role="status">Preparando o quarto…</p>}
     {status==='error'&&<div className="fallback">
       <div className="albums">
@@ -159,6 +169,9 @@ export function App(){
         </div>}
         <div className="hint"><TbRotate360 aria-hidden="true" strokeWidth={1.65}/>{atDesk?'Arraste para olhar':'Arraste para girar'}</div>
         <div role="group" aria-label="Câmera" className="controls">
+          {!detail&&!atDesk&&<button className="reset-ball" aria-label={resetLabel} aria-keyshortcuts="R" title={resetLabel+' (R)'} onClick={()=>viewer.current.resetBall()}>
+            <TbBallFootball aria-hidden="true"/><span>{resetLabel}</span>
+          </button>}
           <button aria-label="Afastar" title="Afastar (−)" onClick={()=>viewer.current.zoom(1/1.22)}><TbMinus aria-hidden="true" strokeWidth={1.65}/></button>
           <button aria-label="Aproximar" title="Aproximar (+)" onClick={()=>viewer.current.zoom(1.22)}><TbPlus aria-hidden="true" strokeWidth={1.65}/></button>
           <button aria-label="Restaurar vista" title="Restaurar vista (0)" onClick={()=>viewer.current.reset()}><TbRotate aria-hidden="true" strokeWidth={1.65}/></button>

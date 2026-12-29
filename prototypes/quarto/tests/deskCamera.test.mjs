@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { roomNavigation, roomPicker, frameDesk, frameRecords, frameMonitor } from '../src/deskCamera.js'
 import { mountArm, parkDuration, recordSurface } from '../src/turntableMotion.js'
+import { mountSleeve } from '../src/records.js'
 
 const neutral={yaw:0,pitch:0,zoom:1}
 const display=new T.Vector3(-1.416,1.625,-2.839)
@@ -133,23 +134,22 @@ function setupNavigation(t){
   shadow.name='Sombra da agulha'
   hifi.add(pivot,rotor,shadow)
   const needle=()=>spindle.worldToLocal(arm.localToWorld(new T.Vector3(-.299,recordSurface-.172,.367)))
+  const ledge=new T.Group()
+  ledge.position.set(0,1.941,-.346)
+  hifi.add(ledge)
   const covers=[-1,0,1].map(side=>{
     const disc=new T.Group()
     disc.name='Vinil'
     disc.userData.album=['racionais','jay-z','westside-gunn'][side+1]
     disc.visible=false
     spindle.add(disc)
-    const sleeve=new T.Group()
+    const sleeve=mountSleeve(ledge,.781*side)
     sleeve.userData.opening=side>0?-1:1
-    sleeve.name='Capa de vinil'
-    sleeve.position.set(.781*side,1.944,-.304)
-    sleeve.rotation.x=-.158
     const face=new T.Mesh(new T.PlaneGeometry(.7,.7),new T.MeshStandardMaterial())
     face.name='Arte do álbum'
     face.userData.pick='records'
     face.position.set(0,.352,.017)
     sleeve.add(face)
-    hifi.add(sleeve)
     return sleeve
   })
   const cabinet=new T.Mesh(new T.BoxGeometry(2.50,1,.8),new T.MeshStandardMaterial())

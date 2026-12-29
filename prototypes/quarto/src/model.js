@@ -131,7 +131,7 @@ export async function buildRoom() {
   const hifi=makeRecords(ctx,pressings)
   makeBed(ctx)
   const lamp=makeNightstand(ctx)
-  makeBall(ctx)
+  const football=makeBall(ctx)
   makePlants(ctx)
 
   shade(room,0,-.253,0,11.9,10,.96)
@@ -140,7 +140,7 @@ export async function buildRoom() {
   // Preserve picking membership when meshes leave their original parents.
   desk.traverse(obj=>{if(obj.isMesh)obj.userData.pick='desk'})
   batchRepeatedParts(scene)
-  return {scene,setDaylight,desk,hifi}
+  return {scene,setDaylight,desk,hifi,football}
 }
 
 // Share a draw call for repeated keys, vinyl spines, casements and foliage.

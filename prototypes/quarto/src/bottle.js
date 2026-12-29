@@ -1,14 +1,27 @@
 import * as T from 'three'
 
+export const bottleHeight=.483,bottleRadius=.076
+
 export function makeBottle(ctx,desk,top){
   const bottle=ctx.group(desk,-1.748,top,.23)
   bottle.name='Garrafa de água'
-  ctx.shade(bottle,0,.001,0,.346,.34,.83)
-  ctx.shade(bottle,0,.0015,0,.218,.218,.79)
+  const shadow=ctx.group(desk,bottle.position.x,top,bottle.position.z)
+  const soft=ctx.shade(shadow,0,.001,0,.346,.34,.83)
+  const contact=ctx.shade(shadow,0,.0015,0,.218,.218,.79)
+  bottle.userData.placeShadow=(center,axis,surface)=>{
+    const lift=Math.max(0,center.y-surface-bottleRadius-Math.abs(axis.y)*(bottleHeight/2-bottleRadius))
+    shadow.position.set(center.x,surface,center.z)
+    desk.worldToLocal(shadow.position)
+    shadow.rotation.y=Math.atan2(axis.x,axis.z)
+    shadow.scale.z=1+1.48*Math.hypot(axis.x,axis.z)
+    soft.material.opacity=.83/(1+lift*7)
+    contact.material.opacity=.79*Math.exp(-lift*22)
+  }
 
   function turn(material,profile){
     const curve=profile.map(([radius,y])=>new T.Vector2(radius,y))
-    ctx.mesh(bottle,new T.LatheGeometry(curve,64),material,0,0,0)
+    const shell=ctx.mesh(bottle,new T.LatheGeometry(curve,64),material,0,0,0)
+    shell.userData.movable=true
   }
 
   // One uninterrupted matte surface, from the rolled foot to the shoulder.

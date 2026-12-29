@@ -2,7 +2,8 @@ import * as T from 'three'
 import { canvasMap } from './surfaces.js'
 
 const { PI, sin, cos } = Math
-const radius = .213
+export const ballRadius = .21
+export const ballStart = [-2.461,ballRadius,3.07]
 const cell = 256
 const printRadius = 117
 
@@ -58,7 +59,7 @@ export function footballGeometry() {
     const origin=vertices.length/3
     const perimeter=sides*steps
     function vertex(p,u,v,depth,tone){
-      p.normalize().multiplyScalar(radius-depth)
+      p.normalize().multiplyScalar(ballRadius-depth)
       vertices.push(p.x,p.y,p.z)
       colors.push(color.r*tone,color.g*tone,color.b*tone)
       uv.push((tile+.5+u*printRadius/cell)/3,.5+v*printRadius/cell)
@@ -85,14 +86,11 @@ export function footballGeometry() {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(indices)
   geo.rotateX(.07).rotateY(.80)
-  // A small flat contact patch and soft falloff where the floor blocks light.
-  const {position,color}=geo.attributes
-  for(let i=0;i<position.count;i++){
-    const y=position.getY(i)
-    const shadow=.32+.68*T.MathUtils.smoothstep(y,-radius,-.09)
-    position.setY(i,Math.max(y,-.21))
-    color.setXYZ(i,color.getX(i)*shadow,color.getY(i)*shadow,color.getZ(i)*shadow)
-  }
+  // The seams are recessed. Fit the resting panel to the floor without
+  // baking a flat spot into the leather that would rotate with the ball.
+  geo.computeBoundingBox()
+  const scale=-ballRadius/geo.boundingBox.min.y
+  geo.scale(scale,scale,scale)
   geo.computeVertexNormals()
   return geo
 }
@@ -148,13 +146,31 @@ function leatherMap() {
 }
 
 export function makeBall({scene,group,shade,mat,mesh}){
-  const ball=group(scene,-2.461,.21,2.981)
+  const ball=group(scene,...ballStart)
   ball.name='Bola de futebol'
-  shade(ball,.024,-.207,.012,.638,.544,.74)
-  shade(ball,0,-.205,0,.335,.318,.92)
+  const shadow=group(scene,ball.position.x,0,ball.position.z)
+  const soft=shade(shadow,.024,.003,.012,.638,.544,.74)
+  const contact=shade(shadow,0,.005,0,.335,.318,.92)
   const leather=mat(0xffffff,.54,0,leatherMap())
   leather.vertexColors=true
   leather.bumpMap=leather.map
   leather.bumpScale=.18
-  mesh(ball,footballGeometry(),leather,0,0,0)
+  // Ground occlusion stays at the bottom as the stitched panels rotate.
+  leather.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      float height = (modelMatrix * vec4(position, 1.)).y;
+      vColor.rgb *= .32 + .68 * smoothstep(0., .12, height);
+    `)
+  }
+  const shell=mesh(ball,footballGeometry(),leather,0,0,0)
+  shell.userData.movable=true
+  function placeShadow(surface=0){
+    const lift=Math.max(0,ball.position.y-ballRadius-surface)
+    shadow.position.set(ball.position.x,surface,ball.position.z)
+    shadow.scale.setScalar(1+lift*.75)
+    soft.material.opacity=.74/(1+4*lift)
+    contact.material.opacity=.92*Math.exp(-lift*17)
+  }
+  return {ball,shell,placeShadow}
 }

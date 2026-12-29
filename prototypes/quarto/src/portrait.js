@@ -3,7 +3,8 @@ import { canvasMap } from './surfaces.js'
 import { moulding } from './moulding.js'
 import { veneer } from './woodwork.js'
 
-const width=1.205,height=1.784
+export const portraitSize={width:1.205,height:1.784}
+const {width,height}=portraitSize
 const rail=.053,bevel=.008
 const paperWidth=width-2*rail,paperHeight=height-2*rail
 
@@ -111,7 +112,8 @@ export function makePortrait(ctx,room,photo,daylight){
   })
   const contact=ctx.flat(0x000000,shadow)
   Object.assign(contact,{transparent:true,depthWrite:false,opacity:.72})
-  panel(frame,contact,0,-.015,-.06,1.56,2.11)
+  const wallShadow=panel(room,contact,frame.position.x-.06,frame.position.y-.015,frame.position.z,1.56,2.11,Math.PI/2)
+  frame.userData.setContact=amount=>{wallShadow.visible=amount>0;contact.opacity=.72*amount}
   box(frame,ink,0,0,-.026,1.16,1.73,.071,.004)
   const walnut=mat(0xaf9481,.45,.035,veneer())
   mesh(frame,moulding(width,height,[
@@ -133,4 +135,5 @@ export function makePortrait(ctx,room,photo,daylight){
   mesh(frame,moulding(w+2*bevel,h+2*bevel,[[0,.023],[bevel,.015]]),
     mat(0xe5d7be,.93),0,y,0)
   panel(frame,glazing(daylight),0,0,.034,paperWidth,paperHeight)
+  for(const part of frame.children)part.userData.movable=true
 }

@@ -14,6 +14,18 @@ npm run dev -- --host 127.0.0.1 --port 4179
 
 Abra o [quarto](http://127.0.0.1:4179/) e use **Dia** e **Noite** para comparar a iluminação. Arraste para girar a câmera. Com a cena em foco, use as setas para girar, `+` e `-` para ajustar o zoom e `0` para restaurar a vista.
 
+## Chutar a bola
+
+Na vista geral, clique ou toque na bola para um chute baixo. Arraste na direção desejada e solte para controlar a força. Arraste mais longe para levantar a bola e ver a trajetória pontilhada. Pressione `Esc` antes de soltar para cancelar a mira.
+
+Arraste da bola até um alvo e solte quando o círculo ficar dourado. A mira ajusta o arco, mas os móveis podem bloquear o chute. Com a cena em foco, também dá para usar o teclado.
+
+- `B` chuta baixo. `Shift+B` chuta alto, mirando a garrafa enquanto ela estiver no lugar. Ela pode tombar sobre o tampo ou cair no chão.
+- `1`, `2` e `3` miram, da esquerda para a direita, nas capas dos Racionais MC’s, do Jay-Z e do Westside Gunn. Elas caem individualmente com a arte para cima e voltam à prateleira ao abrir a estante ou guardar o vinil.
+- `4` mira no quadro do Pelé. O impacto faz a moldura cair sobre a cama e balança de leve o vaso da janela.
+- `5` mira no vaso pendurado. O golpe direto dá um balanço mais forte. As cordas continuam presas ao suporte e as folhas acompanham o movimento.
+- `R` ou o botão de reposição no canto inferior direito devolve a bola e os objetos às posições iniciais, mesmo durante uma queda.
+
 ## Explorar o setup
 
 Clique ou toque na mesa, nos monitores ou no marcador acima do monitor central. Com a cena em foco, `Enter` também leva à mesa. Arrastar sobre a mesa na vista geral continua girando o quarto.

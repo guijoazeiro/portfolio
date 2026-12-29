@@ -11,7 +11,9 @@ const loadDuration=1940
 function placeRecord({disc,sleeve},progress){
   disc.visible=progress>.1
   if(!disc.visible)return
-  if(progress===1){
+  // A fractional frame at the end of arm parking can leave progress a
+  // fraction below one. Keep the disc seated exactly on the spindle.
+  if(progress>=1-1e-9){
     disc.position.set(0,0,0)
     disc.rotation.x=-Math.PI/2
     return

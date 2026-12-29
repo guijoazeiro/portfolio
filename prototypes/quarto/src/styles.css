@@ -106,6 +106,33 @@ main[data-focus="mesa"] .hint{padding:0 14px;border-radius:22px;background:#1713
 }
 @media(prefers-reduced-motion:reduce){.explore:before,.explore span{transition:none}}
 
+/* Keep a touch-sized target on the projected ball. The guide is visible
+   only while aiming, leaving the room clear throughout the shot. */
+.kick[hidden],main:not([data-ball-played]) .reset-ball{display:none}
+main button.kick{--size:max(44px,var(--diameter) + 14px);position:absolute;left:var(--ball-x);width:var(--size);height:var(--size);transform:translate(-50%,-50%);touch-action:none;user-select:none;cursor:grab}
+main button.kick,main button.kick:hover{background:transparent;color:#fff1dc}
+.kick:before{content:"";position:absolute;top:calc(50% - var(--diameter)/2 - 16px);width:7px;height:7px;background:#ffedcd;border:4px solid #34271bcc;border-radius:50%;box-shadow:0 0 0 1px #ffe6bf8a,0 1px 6px #130e0e70}
+.kick span{position:absolute;bottom:calc(100% + 6px);white-space:nowrap;display:flex;align-items:center;gap:7px;padding:9px 13px;border-radius:18px;font:500 13px/1 system-ui;background:#211b19eb;box-shadow:inset 0 0 0 1px #ffe7cf42,0 3px 12px #170e0b2b;opacity:0;pointer-events:none}
+.kick span{transform:translateX(clamp(50% + 8px - var(--ball-x),0px,100vw - 50% - 8px - var(--ball-x)))}
+.kick span svg{width:16px;height:16px}
+.kick:is(:hover,:focus-visible):not([data-held],[data-rolling]) span{opacity:1}
+.kick:is(:hover,:focus-visible,[data-rolling],[data-held]):before{opacity:0}
+.kick:is(:hover,:focus-visible,[data-held]):not([data-rolling]):after,.kick[data-held]:after{content:"";position:absolute;width:calc(var(--diameter) + 10px);aspect-ratio:1;border:1px solid #ffebca9c;border-radius:50%;box-shadow:0 0 5px #1e130d6b}
+main .kick[data-held]{cursor:grabbing}
+.kick:not([data-aim]) i,.kick[data-loft] i,.kick:not([data-held]) .flight,.kick:not([data-loft]) .flight path{display:none}
+.kick .flight{position:absolute;top:50%;left:50%;width:1px;height:1px;overflow:visible;pointer-events:none;fill:none;stroke:#fff2da}
+.flight path{stroke-width:3;stroke-linecap:round;stroke-dasharray:.1 10;filter:drop-shadow(0 1px 2px #130f10)}
+.flight circle{stroke-width:1.5;stroke-dasharray:3 5;opacity:.8}
+.kick[data-target] .flight path{stroke:#ffd18d}
+.kick .flight circle.selected{stroke:#ffd18d;stroke-dasharray:none;stroke-width:2;opacity:1;fill:#ffd18d1a}
+.kick[data-aim]:after{background:conic-gradient(#ffd18d var(--power),transparent 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.kick[data-aim] i{position:absolute;left:50%;width:calc(var(--reach) + var(--diameter)/2 + 7px);height:3px;transform-origin:left;transform:rotate(var(--angle));filter:drop-shadow(0 1px 2px #201205cc);pointer-events:none}
+.kick i:before{content:"";position:absolute;inset:0 0 0 calc(var(--diameter)/2 + 10px);background:linear-gradient(to right,#ffebcd9c,#ffd18d);border-radius:2px}
+.kick i:after{content:"";position:absolute;right:0;top:-4px;width:9px;height:9px;transform:rotate(45deg);border:solid #ffd18d;border-width:3px 3px 0 0;border-radius:1px}
+.controls .reset-ball{display:flex;gap:6px;width:auto;padding:0 13px;border-radius:22px;font:500 13px/1 system-ui}
+@media(max-width:485px){.controls .reset-ball span{display:none}.controls .reset-ball{width:38px;padding:0 10px}}
+@media(max-width:340px){[data-ball-played] .hint{display:none}}
+
 .record-picker{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;justify-content:space-between;width:min(366px,94%);padding:6px;border-radius:32px;background:#211b19e8;color:#fff1dc;box-shadow:inset 0 0 0 1px #ffe7cf42,0 3px 12px #170e0b2b;backdrop-filter:blur(12px);visibility:hidden;opacity:0;transition:opacity .2s,transform .2s}
 [data-records-ready] .record-picker{visibility:visible;opacity:1;transform:translateX(-50%)}
 .record-picker button{flex:none;color:inherit}
